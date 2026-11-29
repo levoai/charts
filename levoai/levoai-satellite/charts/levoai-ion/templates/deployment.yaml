@@ -42,6 +42,7 @@ spec:
       {{- end }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- $caBundle := include "levoai-satellite.caBundle.enabled" (dict "global" .Values.global) }}
       {{- if or .Values.global.useRabbitmq .Values.global.useKafka }}
       initContainers:
         {{- if .Values.global.useRabbitmq }}
@@ -99,6 +100,11 @@ spec:
           - configMapRef:
               name: levoai-ion-env
           env:
+            {{- $ownEnv := list }}
+            {{- range .Values.env }}{{ $ownEnv = append $ownEnv .name }}{{ end }}
+            {{- with include "levoai-satellite.outboundEnv" (dict "global" .Values.global "sslCertFile" true "skip" $ownEnv) | trim }}
+            {{- . | nindent 12 }}
+            {{- end }}
             {{- if .Values.env }}
               {{- toYaml .Values.env | nindent 12 }}
             {{- end }}
@@ -138,6 +144,14 @@ spec:
             {{- end }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
+          {{- if $caBundle }}
+          volumeMounts:
+            {{- include "levoai-satellite.caBundle.volumeMount" . | nindent 12 }}
+          {{- end }}
+      {{- if $caBundle }}
+      volumes:
+        {{- include "levoai-satellite.caBundle.volume" (dict "global" .Values.global) | nindent 8 }}
+      {{- end }}
       {{- with .Values.global.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

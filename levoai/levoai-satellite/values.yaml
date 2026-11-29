@@ -105,6 +105,19 @@ global:
   useKafka: false
   busyboxImage: levoai/busybox
   multiTenancyEnabled: false
+  # Corporate proxy for the calls to Levo from satellite, tagger, ion and testrunner.
+  # In-cluster names (.svc, .cluster.local, the levoai-* services) are always added to noProxy.
+  proxy:
+    httpsProxy: ""
+    httpProxy: ""
+    noProxy: "" # extra comma-separated hosts or domains to reach directly
+  # CA certificate(s) those calls should trust, e.g. an SSL-inspecting proxy's root CA, from a
+  # Secret or ConfigMap you create in the release namespace. They REPLACE the default trust
+  # store, so include public CAs too if some traffic is not inspected.
+  caBundle:
+    secretName: ""
+    configMapName: ""
+    key: ca-bundle.pem # key holding the PEM bundle
 haproxy:
   enabled: true
   fullnameOverride: "levoai-haproxy"
