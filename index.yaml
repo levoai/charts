@@ -12518,6 +12518,16 @@ entries:
     version: 0.13.3
   testrunner:
   - apiVersion: v2
+    appVersion: 3.4.7
+    created: "2026-11-29T18:25:51.848123231Z"
+    description: A Helm chart for Kubernetes
+    digest: a46b5d16506e5fb3adf38145fde4d12ed34a791ceb7c968a595c3f4ca124b60b
+    name: testrunner
+    type: application
+    urls:
+    - https://github.com/levoai/charts/releases/download/testrunner-3.4.7/testrunner-3.4.7.tgz
+    version: 3.4.7
+  - apiVersion: v2
     appVersion: 3.4.4
     created: "2026-11-26T10:28:21.808563033Z"
     description: A Helm chart for Kubernetes
@@ -13147,4 +13157,4 @@ entries:
     urls:
     - https://github.com/levoai/charts/releases/download/testrunner-2.0.3/testrunner-2.0.3.tgz
     version: 2.0.3
-generated: "2026-11-29T18:25:03.467373862Z"
+generated: "2026-11-29T18:25:51.849004165Z"
