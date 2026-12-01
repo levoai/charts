@@ -11985,6 +11985,16 @@ entries:
     version: 0.2.73
   levoai-shadownet:
   - apiVersion: v2
+    appVersion: 1.4.166
+    created: "2026-12-01T19:37:51.302055711Z"
+    description: Levo.ai ShadowNet DAST Scanner
+    digest: 71c976cbd5540300093a9abeb676364c2a0d4c41c4ed7a4625605dbe31291f41
+    name: levoai-shadownet
+    type: application
+    urls:
+    - https://github.com/levoai/charts/releases/download/levoai-shadownet-1.4.166/levoai-shadownet-1.4.166.tgz
+    version: 1.4.166
+  - apiVersion: v2
     appVersion: 1.4.164
     created: "2026-11-26T10:29:07.923034951Z"
     description: Levo.ai ShadowNet DAST Scanner
@@ -13213,4 +13223,4 @@ entries:
     urls:
     - https://github.com/levoai/charts/releases/download/testrunner-2.0.3/testrunner-2.0.3.tgz
     version: 2.0.3
-generated: "2026-12-01T19:37:01.290770547Z"
+generated: "2026-12-01T19:37:51.303071623Z"
