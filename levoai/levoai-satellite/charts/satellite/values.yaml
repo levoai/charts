@@ -106,3 +106,11 @@ otel:
     OTEL_TRACES_EXPORTER: otlp
     OTEL_LOGS_EXPORTER: otlp
     OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+
+# Pod extension points; empty values render nothing.
+podLabels: {}
+# Added to the pod as given; any volume type works (CSI, projected, emptyDir, ...).
+extraVolumes: []
+extraVolumeMounts: []
+extraInitContainers: []
+extraContainers: []

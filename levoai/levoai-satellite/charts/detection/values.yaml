@@ -26,3 +26,15 @@ autoscaling:
   maxReplicas: 100
   targetCPUUtilizationPercentage: 80
   # targetMemoryUtilizationPercentage: 80
+
+# Pod extension points; empty values render nothing.
+podLabels: {}
+# Workloads use serviceAccount.name; with annotations set, the chart creates it (named after the workload when name is empty).
+serviceAccount:
+  name: ""
+  annotations: {}
+# Added to the pod as given; any volume type works (CSI, projected, emptyDir, ...).
+extraVolumes: []
+extraVolumeMounts: []
+extraInitContainers: []
+extraContainers: []

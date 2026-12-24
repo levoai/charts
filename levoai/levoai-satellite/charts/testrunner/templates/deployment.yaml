@@ -1,3 +1,5 @@
+{{- include "levoai-satellite.assertExternalSecrets" . }}
+{{- $external := include "levo.secrets.external" . }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -26,6 +28,17 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
     spec:
+      {{- with include "levoai-satellite.serviceAccountName" (dict "root" . "name" (include "testrunner.name" .)) }}
+      serviceAccountName: {{ . }}
+      {{- end }}
+      {{- with .Values.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with include "levoai-satellite.extraInitContainers" . }}
+      initContainers:
+        {{- . | nindent 8 }}
+      {{- end }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
@@ -53,7 +66,8 @@ spec:
       {{- end }}
       {{- end }}
       {{- $caBundle := include "levoai-satellite.caBundle.enabled" (dict "global" .Values.global) }}
-      {{- if or $secretMounts $configMapMounts $caBundle }}
+      {{- $extraVolumes := include "levoai-satellite.volumes" . }}
+      {{- if or $secretMounts $configMapMounts $caBundle $extraVolumes }}
       volumes:
         {{- range $secretMounts }}
         - name: {{ .name }}
@@ -88,6 +102,9 @@ spec:
         {{- if $caBundle }}
         {{- include "levoai-satellite.caBundle.volume" (dict "global" .Values.global) | nindent 8 }}
         {{- end }}
+        {{- with $extraVolumes }}
+        {{- . | nindent 8 }}
+        {{- end }}
       {{- end }}
       containers:
         - name: {{ .Chart.Name }}
@@ -97,13 +114,15 @@ spec:
           args:
 
             - "start"
+            {{- if not $external }}
             - "--key"
             - "$(LEVOAI_AUTH_KEY)"
+            {{- end }}
             - "--organization"
             - "{{ index $.Values "global" "levoai_config_override" "onprem-api" "org-id" }}"
             {{- if .Values.scheduled }}
             - "--scheduled"
-            - "{{ .Values.scheduled }}",
+            - "{{ .Values.scheduled }}"
             {{- end }}
             {{- if .Values.group }}
             - "--group"
@@ -165,6 +184,7 @@ spec:
               value: "xterm-256color"
             - name: LEVO_BASE_URL
               value: "{{ index $.Values "global" "levoai_config_override" "onprem-api" "url" }}"
+            {{- if not $external }}
             - name: LEVOAI_AUTH_KEY
               valueFrom:
                 secretKeyRef:
@@ -177,6 +197,10 @@ spec:
                   name: levoai-satellite
                   key: refresh-token
                   optional: true
+            {{- end }}
+            {{- with include "levo.secrets.env" . }}
+            {{- . | nindent 12 }}
+            {{- end }}
           {{- $envVars := dict }}
           {{- if hasKey .Values "global" }}
           {{- if hasKey .Values.global "levo" }}
@@ -211,7 +235,8 @@ spec:
                 name: {{ tpl .Values.extraEnvVarsSecret . | quote }}
             {{- end }}
           {{- end }}
-          {{- if or $secretMounts $configMapMounts $caBundle }}
+          {{- $extraMounts := include "levoai-satellite.volumeMounts" . }}
+          {{- if or $secretMounts $configMapMounts $caBundle $extraMounts }}
           volumeMounts:
             {{- range $secretMounts }}
             - name: {{ .name }}
@@ -232,9 +257,15 @@ spec:
             {{- if $caBundle }}
             {{- include "levoai-satellite.caBundle.volumeMount" . | nindent 12 }}
             {{- end }}
+            {{- with $extraMounts }}
+            {{- . | nindent 12 }}
+            {{- end }}
           {{- end }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
+        {{- with include "levoai-satellite.extraContainers" . }}
+        {{- . | nindent 8 }}
+        {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

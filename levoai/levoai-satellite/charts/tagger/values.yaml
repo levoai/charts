@@ -111,3 +111,11 @@ modelsImage:
   repository: levoai/ner-models
   tag: latest
   pullPolicy: IfNotPresent
+
+# Pod extension points; empty values render nothing.
+podLabels: {}
+# Added to the pod as given; any volume type works (CSI, projected, emptyDir, ...).
+extraVolumes: []
+extraVolumeMounts: []
+extraInitContainers: []
+extraContainers: []

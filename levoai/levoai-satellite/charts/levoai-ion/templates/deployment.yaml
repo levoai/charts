@@ -7,6 +7,8 @@
   env var from this one variable keeps them from ever disagreeing.
 */}}
 {{- $otelEnabled := eq (toString .Values.otel.enabled) "true" }}
+{{- include "levoai-satellite.assertExternalSecrets" . }}
+{{- $external := include "levo.secrets.external" . }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -28,38 +30,37 @@ spec:
     */}}
     {{- $global := .Values.global | default dict }}
     {{- $podAnn := index $global "podAnnotations" | default dict }}
-    {{- with deepCopy $podAnn | mustMerge (dict "checksum/config" (include (print $.Template.BasePath "/configmap-env.yaml") . | toString | sha256sum)) }}
+    {{- with include "levoai-satellite.podAnnotations" (dict "global" $podAnn "root" . "own" (dict "checksum/config" (include (print $.Template.BasePath "/configmap-env.yaml") . | toString | sha256sum))) }}
       annotations:
-        {{- toYaml . | nindent 8 }}
+        {{- . | nindent 8 }}
     {{- end }}
       labels:
         app: levoai-ion
         release: {{ .Release.Name }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
     spec:
       {{- with (default .Values.image.pullSecrets .Values.global.imagePullSecrets) }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- with include "levoai-satellite.serviceAccountName" (dict "root" . "name" "levoai-ion") }}
+      serviceAccountName: {{ . }}
+      {{- end }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       {{- $caBundle := include "levoai-satellite.caBundle.enabled" (dict "global" .Values.global) }}
-      {{- if or .Values.global.useRabbitmq .Values.global.useKafka }}
+      {{- $extraMounts := include "levoai-satellite.volumeMounts" . }}
+      {{- $extraVolumes := include "levoai-satellite.volumes" . }}
+      {{- $extraInit := include "levoai-satellite.extraInitContainers" . }}
+      {{- if or .Values.global.useRabbitmq .Values.global.useKafka $extraInit }}
       initContainers:
+        {{- with $extraInit }}
+        {{- . | nindent 8 }}
+        {{- end }}
         {{- if .Values.global.useRabbitmq }}
-        - name: wait-for-rabbitmq
-          image: {{ default .Values.image.registry .Values.global.imageRegistry }}/{{ .Values.global.busyboxImage }}
-          env:
-            - name: RABBITMQ_USERNAME
-              valueFrom:
-                secretKeyRef:
-                  name: levoai-rabbitmq-auth
-                  key: rabbitmq-username
-            - name: RABBITMQ_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: levoai-rabbitmq-auth
-                  key: rabbitmq-password
-          command: [ 'sh', '-c', 'until wget -qO- http://$RABBITMQ_USERNAME:$RABBITMQ_PASSWORD@levoai-rabbitmq:15672/api/health/checks/virtual-hosts &> /dev/null; do echo waiting for rabbitmq; sleep 2; done;' ]
+        {{- include "levoai-satellite.waitForRabbitmq" . | nindent 8 }}
         {{- end }}
         {{- if .Values.global.useKafka }}
         - name: wait-for-kafka-and-create-topics
@@ -70,6 +71,9 @@ spec:
           envFrom:
             - configMapRef:
                 name: levoai-ion-env
+          {{- with include "levoai-satellite.secrets.containerFields" . }}
+          {{- . | nindent 10 }}
+          {{- end }}
         {{- end }}
       {{- end }}
       containers:
@@ -116,6 +120,7 @@ spec:
             {{- end }}
             - name: OTEL_ENABLED
               value: {{ $otelEnabled | quote }}
+            {{- if not $external }}
             - name: LEVOAI_AUTH_KEY
               valueFrom:
                 secretKeyRef:
@@ -128,9 +133,10 @@ spec:
                   name: levoai-satellite
                   key: refresh-token
                   optional: true
+            {{- end }}
             - name: LEVOAI_MULTI_TENANCY_ENABLED
               value: {{ (default .Values.global.multiTenancyEnabled .Values.multiTenancyEnabled) | default false | quote }}
-            {{- if .Values.global.useRabbitmq }}
+            {{- if and .Values.global.useRabbitmq (not $external) }}
             - name: RABBITMQ_USERNAME
               valueFrom:
                 secretKeyRef:
@@ -142,15 +148,31 @@ spec:
                   name: levoai-rabbitmq-auth
                   key: rabbitmq-password
             {{- end }}
+            {{- with include "levo.secrets.env" . }}
+            {{- . | nindent 12 }}
+            {{- end }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
-          {{- if $caBundle }}
+          {{- if or $caBundle $extraMounts }}
           volumeMounts:
+            {{- if $caBundle }}
             {{- include "levoai-satellite.caBundle.volumeMount" . | nindent 12 }}
+            {{- end }}
+            {{- with $extraMounts }}
+            {{- . | nindent 12 }}
+            {{- end }}
           {{- end }}
-      {{- if $caBundle }}
+        {{- with include "levoai-satellite.extraContainers" . }}
+        {{- . | nindent 8 }}
+        {{- end }}
+      {{- if or $caBundle $extraVolumes }}
       volumes:
+        {{- if $caBundle }}
         {{- include "levoai-satellite.caBundle.volume" (dict "global" .Values.global) | nindent 8 }}
+        {{- end }}
+        {{- with $extraVolumes }}
+        {{- . | nindent 8 }}
+        {{- end }}
       {{- end }}
       {{- with .Values.global.nodeSelector }}
       nodeSelector:

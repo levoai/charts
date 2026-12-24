@@ -3,6 +3,11 @@ Copyright VMware, Inc.
 SPDX-License-Identifier: APACHE-2.0
 */}}
 
+{{- include "levoai-satellite.assertExternalSecrets" . }}
+{{- if include "levo.secrets.external" . }}
+{{- include "levoai-satellite.assertNoSecretRefs" (dict "root" . "prefix" "haproxy." "paths" (list "initContainers" "sidecars")) }}
+{{- include "levoai-satellite.assertNoStringSecretVolumes" (dict "root" . "prefix" "haproxy." "paths" (list "extraVolumes")) }}
+{{- end }}
 apiVersion: {{ include "common.capabilities.deployment.apiVersion" . }}
 kind: Deployment
 metadata:
@@ -105,6 +110,9 @@ spec:
               value: {{ index .Values "global" "levoai_config_override" "onprem-api" "org-id" | default "" }}
             - name: LEVOAI_SATELLITE_AUTHN_ENABLED
               value: {{ .Values.satelliteAuthnEnabled | quote }}
+            {{- with include "levo.secrets.env" . }}
+            {{- . | nindent 12 }}
+            {{- end }}
             {{- if .Values.extraEnvVars }}
             {{- include "common.tplvalues.render" (dict "value" .Values.extraEnvVars "context" $) | nindent 12 }}
             {{- end }}
@@ -181,6 +189,9 @@ spec:
               subPath: tmp-dir
             - name: levo
               mountPath: /levo
+            {{- with include "levo.secrets.volumeMount" . }}
+            {{- . | nindent 12 }}
+            {{- end }}
           {{- if .Values.extraVolumeMounts }}
           {{- include "common.tplvalues.render" (dict "value" .Values.extraVolumeMounts "context" $) | nindent 12 }}
           {{- end }}
@@ -197,6 +208,9 @@ spec:
           emptyDir: {}
         - name: levo
           emptyDir: {}
+        {{- with include "levo.secrets.volume" . }}
+        {{- . | nindent 8 }}
+        {{- end }}
         {{- if .Values.extraVolumes }}
         {{- include "common.tplvalues.render" (dict "value" .Values.extraVolumes "context" $) | nindent 8 }}
         {{- end }}

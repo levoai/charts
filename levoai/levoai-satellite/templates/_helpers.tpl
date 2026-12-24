@@ -64,10 +64,11 @@ Create the name of the service account to use
 
 {{/*
 Validates that the levoai-satellite secret exists and has required keys.
-Skips validation if no cluster is detected (e.g., during CI or helm template).
+Skips validation if no cluster is detected (e.g., during CI or helm template), and in external
+secrets mode, where the token arrives as a file and no such Secret exists.
 */}}
 {{- define "levoai.validatesecrets" -}}
-  {{- if .Capabilities.APIVersions.Has "v1/Secret" }}
+  {{- if and (.Capabilities.APIVersions.Has "v1/Secret") (not (include "levo.secrets.external" .)) }}
     {{- /* Only validate during actual install/upgrade operations, not during chart operations */ -}}
     {{- if or .Release.IsInstall .Release.IsUpgrade }}
       {{- $secret := lookup "v1" "Secret" .Release.Namespace "levoai-satellite" }}

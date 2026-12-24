@@ -2,6 +2,8 @@
 Copyright VMware, Inc.
 SPDX-License-Identifier: APACHE-2.0
 */}}
+{{- include "rabbitmq.levo.assertExternal" . }}
+{{- $levoExternal := include "levo.secrets.external" . }}
 
 apiVersion: {{ include "common.capabilities.statefulset.apiVersion" . }}
 kind: StatefulSet
@@ -37,7 +39,7 @@ spec:
         {{- if (include "rabbitmq.createTlsSecret" . ) }}
         checksum/tls-config: {{ include (print $.Template.BasePath "/tls-secrets.yaml") . | sha256sum }}
         {{- end }}
-        {{- if or (not .Values.auth.existingErlangSecret) (not .Values.auth.existingPasswordSecret) .Values.extraSecrets }}
+        {{- if and (not $levoExternal) (or (not .Values.auth.existingErlangSecret) (not .Values.auth.existingPasswordSecret) .Values.extraSecrets) }}
         checksum/secret: {{ include (print $.Template.BasePath "/secrets.yaml") . | sha256sum }}
         {{- end }}
         {{- if .Values.podAnnotations }}
@@ -139,6 +141,10 @@ spec:
               chmod 644 {{ .Values.persistence.mountPath }}/enabled_plugins
               echo "Plugin setup completed. Enabled plugins:"
               cat {{ $.Values.persistence.mountPath }}/enabled_plugins
+          {{- with include "levo.secrets.env" . }}
+          env:
+            {{- . | nindent 12 }}
+          {{- end }}
           {{- if .Values.pluginSetup.resources }}
           resources: {{- toYaml .Values.pluginSetup.resources | nindent 12 }}
           {{- end }}
@@ -163,6 +169,8 @@ spec:
           command: {{- include "common.tplvalues.render" (dict "value" .Values.diagnosticMode.command "context" $) | nindent 12 }}
           {{- else if .Values.command }}
           command: {{- include "common.tplvalues.render" (dict "value" .Values.command "context" $) | nindent 12 }}
+          {{- else if $levoExternal }}
+          command: {{- include "rabbitmq.levo.entrypoint" . | nindent 12 }}
           {{- end }}
           {{- if .Values.diagnosticMode.enabled }}
           args: {{- include "common.tplvalues.render" (dict "value" .Values.diagnosticMode.args "context" $) | nindent 12 }}
@@ -225,7 +233,14 @@ spec:
             - name: RABBITMQ_COMMUNITY_PLUGINS
               value: {{ .Values.communityPlugins | quote }}
             {{- end }}
-            {{- if .Values.extraEnvVars }}
+            {{- if $levoExternal }}
+            {{- with include "rabbitmq.levo.extraEnvVars" . }}
+            {{- . | nindent 12 }}
+            {{- end }}
+            {{- with include "levo.secrets.env" . }}
+            {{- . | nindent 12 }}
+            {{- end }}
+            {{- else if .Values.extraEnvVars }}
             {{- include "common.tplvalues.render" (dict "value" .Values.extraEnvVars "context" $) | nindent 12 }}
             {{- end }}
           envFrom:
@@ -310,6 +325,9 @@ spec:
               mountPath: /app
               readOnly: true
             {{- end }}
+            {{- with include "levo.secrets.volumeMount" . }}
+            {{- . | nindent 12 }}
+            {{- end }}
             {{- if .Values.extraVolumeMounts }}
             {{- include "common.tplvalues.render" (dict "value" .Values.extraVolumeMounts "context" $) | nindent 12 }}
             {{- end }}
@@ -361,7 +379,7 @@ spec:
           projected:
             sources:
               {{- if or (and (empty .Values.configurationExistingSecret) .Values.configuration) (and (not .Values.advancedConfigurationExistingSecret) .Values.advancedConfiguration) }}
-              - secret:
+              - {{ ternary "configMap" "secret" (not (empty $levoExternal)) }}:
                   name: {{ printf "%s-config" (include "common.names.fullname" .) }}
               {{- end }}
               {{- if and .Values.advancedConfigurationExistingSecret (not .Values.advancedConfiguration) }}
@@ -392,6 +410,9 @@ spec:
           secret:
             secretName: {{ tpl .Values.initScriptsSecret . | quote }}
             defaultMode: 0755
+        {{- end }}
+        {{- with include "levo.secrets.volume" . }}
+        {{- . | nindent 8 }}
         {{- end }}
         {{- if .Values.extraVolumes }}
         {{- include "common.tplvalues.render" (dict "value" .Values.extraVolumes "context" $)  | nindent 8 }}

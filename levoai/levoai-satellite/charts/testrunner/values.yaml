@@ -166,3 +166,14 @@ secretMounts: []
 #        path: config.json
 
 configMapMounts: []
+
+# Pod extension points; empty values render nothing.
+# Workloads use serviceAccount.name; with annotations set, the chart creates it (named after the workload when name is empty).
+serviceAccount:
+  name: ""
+  annotations: {}
+# Added to the pod as given; any volume type works (CSI, projected, emptyDir, ...).
+extraVolumes: []
+extraVolumeMounts: []
+extraInitContainers: []
+extraContainers: []

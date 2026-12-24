@@ -1,4 +1,9 @@
 
+{{- include "levoai-satellite.assertExternalSecrets" . }}
+{{- $external := include "levo.secrets.external" . }}
+{{- if and $external (((.Values.global.levo | default dict).secrets | default dict).envFile) }}
+{{- fail "global.levo.secrets.envFile is not read by detection; deliver its secrets as files in the secrets directory (global.levo.secrets.volume) when detection is enabled" }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -31,24 +36,22 @@ spec:
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- with include "levoai-satellite.serviceAccountName" (dict "root" . "name" "levoai-detection") }}
+      serviceAccountName: {{ . }}
+      {{- end }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
-      {{- if .Values.global.useRabbitmq }}
+      {{- $extraMounts := include "levoai-satellite.volumeMounts" . }}
+      {{- $extraVolumes := include "levoai-satellite.volumes" . }}
+      {{- $extraInit := include "levoai-satellite.extraInitContainers" . }}
+      {{- if or .Values.global.useRabbitmq $extraInit }}
       initContainers:
-        - name: wait-for-rabbitmq
-          image: {{ default .Values.image.registry .Values.global.imageRegistry }}/{{ .Values.global.busyboxImage }}
-          env:
-            - name: RABBITMQ_USERNAME
-              valueFrom:
-                secretKeyRef:
-                  name: levoai-rabbitmq-auth
-                  key: rabbitmq-username
-            - name: RABBITMQ_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: levoai-rabbitmq-auth
-                  key: rabbitmq-password
-          command: [ 'sh', '-c', 'until wget -qO- http://$RABBITMQ_USERNAME:$RABBITMQ_PASSWORD@levoai-rabbitmq:15672/api/health/checks/virtual-hosts &> /dev/null; do echo waiting for rabbitmq; sleep 2; done;' ]
+        {{- with $extraInit }}
+        {{- . | nindent 8 }}
+        {{- end }}
+        {{- if .Values.global.useRabbitmq }}
+        {{- include "levoai-satellite.waitForRabbitmq" . | nindent 8 }}
+        {{- end }}
       {{- end }}
       containers:
         - name: levoai-detection
@@ -56,10 +59,15 @@ spec:
             {{- toYaml .Values.securityContext | nindent 12 }}
           image: "{{ default .Values.image.registry .Values.global.imageRegistry }}/{{ .Values.image.repository }}:{{ default .Chart.AppVersion .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- if $external }}
+          command:
+            {{- include "levoai-detection.levo.entrypoint" . | nindent 12 }}
+          {{- end }}
           envFrom:
             - configMapRef:
                 name: "levoai-detection-env"
           env:
+            {{- if not $external }}
             - name: LEVOAI_AUTH_KEY
               valueFrom:
                 secretKeyRef:
@@ -72,9 +80,10 @@ spec:
                   name: levoai-satellite
                   key: refresh-token
                   optional: true
+            {{- end }}
             - name: LEVOAI_MULTI_TENANCY_ENABLED
               value: {{ (default .Values.global.multiTenancyEnabled .Values.multiTenancyEnabled) | default false | quote }}
-            {{- if .Values.global.useRabbitmq }}
+            {{- if and .Values.global.useRabbitmq (not $external) }}
             - name: RABBITMQ_USERNAME
               valueFrom:
                 secretKeyRef:
@@ -86,8 +95,22 @@ spec:
                   name: levoai-rabbitmq-auth
                   key: rabbitmq-password
             {{- end }}
+            {{- with include "levo.secrets.env" . }}
+            {{- . | nindent 12 }}
+            {{- end }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
+          {{- with $extraMounts }}
+          volumeMounts:
+            {{- . | nindent 12 }}
+          {{- end }}
+        {{- with include "levoai-satellite.extraContainers" . }}
+        {{- . | nindent 8 }}
+        {{- end }}
+      {{- with $extraVolumes }}
+      volumes:
+        {{- . | nindent 8 }}
+      {{- end }}
       {{- with .Values.global.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

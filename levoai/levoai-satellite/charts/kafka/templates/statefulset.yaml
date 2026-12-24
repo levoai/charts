@@ -3,6 +3,16 @@ Copyright VMware, Inc.
 SPDX-License-Identifier: APACHE-2.0
 */}}
 
+{{- /* Levo modification: no secret volume in global.levo.secrets.provider=external mode. */}}
+{{- include "levo.secrets.assertNoSecretVolumes" (dict "root" . "paths" (list "extraVolumes" "metrics.kafka.extraVolumes" "provisioning.extraVolumes")) }}
+{{- if include "levo.secrets.external" . }}
+{{- include "levoai-satellite.assertNoSecretRefs" (dict "root" . "prefix" "kafka." "paths" (list "initContainers" "sidecars" "metrics.kafka.initContainers" "metrics.kafka.sidecars" "provisioning.initContainers" "provisioning.sidecars" "extraEnvVars" "provisioning.extraEnvVars")) }}
+{{- include "levoai-satellite.assertNoStringSecretVolumes" (dict "root" . "prefix" "kafka." "paths" (list "extraVolumes" "metrics.kafka.extraVolumes" "provisioning.extraVolumes")) }}
+{{- include "levo.secrets.assertNoSecretMounts" . }}
+{{- end }}
+{{- if and (include "levo.secrets.external" .) .Values.provisioning.extraEnvVarsSecret }}
+{{- fail "kafka.provisioning.extraEnvVarsSecret must not be set when global.levo.secrets.provider=external; deliver its files through global.levo.secrets.volume or extraVolumes" }}
+{{- end }}
 {{- $replicaCount := int .Values.replicaCount }}
 {{- $fullname := include "common.names.fullname" . }}
 {{- $releaseNamespace := .Release.Namespace }}
