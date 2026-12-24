@@ -1,6 +1,6 @@
 sensor:
   imageRepo: docker.io/levoai/ebpf_sensor
-  imageTag: 0.53.0
+  imageTag: 0.54.4
   binary:
     - /opt/levo/sbin/levo-ebpf-sensor
   serviceAccount:
@@ -91,6 +91,56 @@ sensor:
     # endpoints from different environments.
     
     default-service-name: default
+    # --------------------------------------------------------------------------------------------
+    
+    
+    # --------------------------------------------------------------------------------------------
+    # Application Naming: name the applications this host serves.
+    # --------------------------------------------------------------------------------------------
+    # Uncomment and modify appropriately to give the traffic a process serves a fixed application
+    # name, instead of the name Levo derives. Rules are checked top to bottom and the first match wins.
+    # NOTE: the recommended place for these rules is the Levo UI (eBPF Sensor Config), which checks
+    # them when you click Save. A broken rule here is skipped and logged, and the sensor keeps running.
+    #
+    # Each rule needs:
+    #   rule-name: a unique name for the rule (lowercase letters, numbers and hyphens).
+    #   match:     one or more of the keys below. When there are several, all must match.
+    #     process: process command name, max 15 characters. Example: java
+    #     exe:     full path of the executable. Example: /opt/upi/bin/upi-switchd
+    #     cmdline: regular expression searched in the command line (only its first 4096 characters
+    #              are checked). Example: 'upi-switch\.jar'
+    #     port:    local port or port range of the connection. Example: 8080 or "8080-8081"
+    #              NOTE: port does not match HTTPS traffic. For HTTPS apps use process, exe or cmdline.
+    #   and exactly one of:
+    #     app-name:         the application name to use. Example: UPI Switch
+    #     use-derived-name: true  (keep the name Levo derives and stop the rules below from matching)
+    #   optional:
+    #     business-applications: list of Business Application names to place the application in.
+    #                            Used by Levo when the rules are saved in the UI. The sensor itself
+    #                            ignores this field.
+    #
+    # To find the values for an app, start from its port (8443 here) and read them from /proc:
+    #   sudo ss -ltnp 'sport = :8443'                (shows the PID, e.g. 1234)
+    #   cat /proc/1234/comm                          (process)
+    #   sudo readlink /proc/1234/exe                 (exe)
+    #   tr '\0' ' ' < /proc/1234/cmdline             (cmdline)
+    
+    #naming:
+    #  rules:
+    #    - rule-name: upi-switch
+    #      app-name: UPI Switch
+    #      match:
+    #        process: java
+    #        cmdline: 'upi-switch\.jar'
+    #    - rule-name: settlement-hub
+    #      app-name: Settlement Hub
+    #      match:
+    #        process: settlementd
+    #        port: 8080
+    #    - rule-name: nginx-proxy
+    #      use-derived-name: true
+    #      match:
+    #        process: nginx
     # --------------------------------------------------------------------------------------------
     
     
