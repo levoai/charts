@@ -85,6 +85,23 @@ livenessProbe:
   timeoutSeconds: 10
   failureThreshold: 3
 
+# Start-up is not steady state: before the worker polls it fetches the Levo codec keys, which
+# are rate limited to one request a minute per organization and shared by every replica, so a
+# replica may legitimately wait ~4 minutes (4 attempts, 61-76 s apart) before it starts. The
+# liveness file does not exist until then; without this probe the liveness probe above would
+# kill the pod mid-retry. The worker exits by itself when keys cannot be settled. The budget
+# (period x failureThreshold) must stay above that schedule; tests/helm checks it. Liveness
+# only starts once this succeeds. Set to null to disable.
+startupProbe:
+  exec:
+    command:
+      - python
+      - -c
+      - "import os, sys; sys.exit(0 if os.path.exists(os.environ.get('SHADOWNET_LIVENESS_FILE', '/tmp/shadownet-worker.alive')) else 1)"
+  periodSeconds: 10
+  timeoutSeconds: 10
+  failureThreshold: 60
+
   # We usually recommend not to specify default resources and to leave this as a conscious
   # choice for the user. This also increases chances charts run on environments with little
   # resources, such as Minikube. If you do want to specify resources, uncomment the following
