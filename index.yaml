@@ -1876,6 +1876,15 @@ entries:
     version: 1.0.0
   levoai-pcap-sensor:
   - apiVersion: v2
+    appVersion: 0.7.1
+    created: "2026-12-29T23:39:35.918063213Z"
+    description: The Levo PCAP Sensor
+    digest: 8bdf199e933c57652a67fa2860ea8dbcf975ae6ad6047f0bd20f7dd0847b2742
+    name: levoai-pcap-sensor
+    urls:
+    - https://github.com/levoai/charts/releases/download/levoai-pcap-sensor-0.7.1/levoai-pcap-sensor-0.7.1.tgz
+    version: 0.7.1
+  - apiVersion: v2
     appVersion: 0.6.2
     created: "2026-08-13T05:12:47.015290023Z"
     description: The Levo PCAP Sensor
@@ -13318,4 +13327,4 @@ entries:
     urls:
     - https://github.com/levoai/charts/releases/download/testrunner-2.0.3/testrunner-2.0.3.tgz
     version: 2.0.3
-generated: "2026-12-24T13:27:03.127588466Z"
+generated: "2026-12-29T23:39:35.918613769Z"
