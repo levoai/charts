@@ -52,6 +52,29 @@
                 }
               }
             },
+            "import_worker": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "namespace": {
+                  "type": "string"
+                },
+                "temporal_url": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 40,
+                  "pattern": "^([a-z0-9][a-z0-9_-]{0,39})?$"
+                },
+                "max_content_bytes": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
             "traces_log_level": {
               "type": "string",
               "pattern": "^(CRITICAL)|(ERROR)|(WARNING)|(INFO)|(DEBUG)$"

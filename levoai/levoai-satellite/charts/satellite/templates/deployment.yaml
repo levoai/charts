@@ -50,6 +50,8 @@ spec:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       {{- $dp := .Values.global.decryptionPipeline | default dict }}
       {{- $dpEnabled := $dp.enabled | default false }}
+      {{- /* No key Secret when the script reads its keys from the pod's environment. */}}
+      {{- $dpKeyFile := and $dpEnabled (not ($dp.keysFromEnv | default false)) }}
       {{- $caBundle := include "levoai-satellite.caBundle.enabled" (dict "global" .Values.global) }}
       {{- $extraMounts := include "levoai-satellite.volumeMounts" . }}
       {{- $extraVolumes := include "levoai-satellite.volumes" . }}
@@ -176,6 +178,8 @@ spec:
             - name: decrypt-script
               mountPath: /opt/levoai/decrypt
               readOnly: true
+            {{- end }}
+            {{- if $dpKeyFile }}
             - name: decrypt-key
               mountPath: /opt/levoai/keys
               readOnly: true
@@ -229,9 +233,11 @@ spec:
           configMap:
             name: "{{ template "satellite.fullname" . }}-decrypt"
             defaultMode: 0550
+        {{- end }}
+        {{- if $dpKeyFile }}
         - name: decrypt-key
           secret:
-            secretName: {{ required "global.decryptionPipeline.existingKeySecret.name is required when decryptionPipeline.enabled is true" $dp.existingKeySecret.name | quote }}
+            secretName: {{ required "global.decryptionPipeline.existingKeySecret.name is required when decryptionPipeline.enabled is true (or set decryptionPipeline.keysFromEnv=true if the script reads its keys from the environment)" $dp.existingKeySecret.name | quote }}
             defaultMode: 0440
             items:
               - key: {{ $dp.existingKeySecret.key | default "private.pem" | quote }}

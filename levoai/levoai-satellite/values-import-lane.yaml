@@ -9,14 +9,16 @@ global:
   levoai_config_override:
     import_lane:
       enabled: true
-      # Per-import stopwatch. The 45 s default is too short for ~300 endpoints (dev: 206-291 s of
-      # analysis plus 30-66 s of start-up), so imports would fall back to the normal queue. CU-86bcwn2f5.
+      # Time for each part (max_entries requests) of an import; the same as the default since CU-1k6098mmeuk.
       hard_deadline_sec: 600
 
 # The lane adds a fourth Tagger consumer. Its memory is bounded by import_lane.* (defaults):
-#   raw batches held        <= max_total_bytes (256 MiB) / max_total_entries (25000) across all imports
-#   imports analysed at once = max_concurrent_imports (2), each <= max_entries (5000) spans
-# so the extra working set is ~256 MiB raw + 2 x 5000 spans x per-span footprint. The per-span footprint
+#   raw batches held        <= 60% of max_total_bytes (256 MiB) / max_total_entries (25000) across all imports;
+#     a part that waits for SaaS keeps only its encoded traces, which count here
+#   more: 10% for encoded traces that outgrow their input, 5% for chunks waiting for RabbitMQ, 25% for deliveries
+#   imports analysed at once = max_concurrent_imports (2), each part <= max_entries (1000) requests
+#   apart from payloads: max_dedup_ids (100000) imports and batch ids remembered, at most ~85 MiB
+# so the extra working set is ~256 MiB raw + 2 x 1000 spans x per-span footprint. The per-span footprint
 # depends on payload size and has NOT been measured; this starting point assumes ~100 KiB/span parsed
 # (~1 GiB) plus ~25% margin on top of the existing Tagger. Tagger.resources is unset in the chart
 # defaults, so no default limit exists to raise -- confirm against container_memory_working_set_bytes

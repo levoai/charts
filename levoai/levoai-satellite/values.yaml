@@ -55,9 +55,23 @@ global:
     # normal traces queue when off) and the Tagger (starts the extra consumer when on), and both pods
     # receive this same global block, so flip it here only -- see values-import-lane.yaml for the staging
     # overlay (flag on + Tagger memory sizing). Tuning knobs (max_entries, max_concurrent_imports, ...) live
-    # under import_lane.* in e7s conf and are not set here.
+    # under import_lane.* in e7s conf (e.g. max_dedup_ids, the memory of replayed records) and are not set here.
     import_lane:
       enabled: false
+    # Pull-based imports: the Satellite polls Levo (Temporal) for import jobs of this organization and workspace and
+    # fetches the documents itself, so decryption can stay in your network. Off by default.
+    # temporal_url defaults to onprem-api.url; set it only for a self-hosted Temporal,
+    # e.g. "http://temporal.levoai.svc.cluster.local:7233".
+    import_worker:
+      enabled: false
+      namespace: default
+      # temporal_url: ""
+      # Optional name, so that an import can be sent to this Satellite in particular: lowercase letters, digits, "-"
+      # and "_", starting with a letter or digit, at most 40 characters. It is used exactly as written; a name in any
+      # other form is refused. Satellites share imports only when configured with the identical name, so those holding
+      # different keys need different names; all replicas of one release share the name and must hold the same keys.
+      # A named Satellite still serves imports sent to "any Satellite".
+      # name: ""
     authentication_inspection: false # defaults to false. if we want to send over auth secrets, we must use helm --set global.levoai_config_override.authentication_inspection=true
     # By default, satellite will log raw traces at debug level. This can be controlled with the following parameter.
     # WARNING: leave this at debug unless you know what you are doing.
@@ -80,12 +94,15 @@ global:
       #   upstreams:
       #     "api.bank.com:443":                          # must match upstreamId above
       #       script_path: /opt/levoai/decrypt/script.py
-      #       key_path: /opt/levoai/keys/private.pem
+      #       key_path: /opt/levoai/keys/private.pem   # omit when the script reads its keys from the environment
       #       timeout_seconds: 10
       #       decrypt_headers: false
       #       requirements_path: /opt/levoai/decrypt/requirements.txt
   decryptionPipeline:
     enabled: false
+    # true: the script reads its keys from environment variables of the satellite pod (set them with
+    # satellite.env from your own Secret), so no key Secret is mounted and existingKeySecret is not needed.
+    keysFromEnv: false
     # Host:port that must match the captured traffic's :authority / Host header.
     # NOTE: this value is NOT auto-wired into templates; you must also set the
     # matching key in global.levoai_config_override.decryption_pipeline.upstreams.
