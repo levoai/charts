@@ -1,7 +1,7 @@
 ---
 sensor:
   imageRepo: docker.io/levoai/pcap-sensor
-  imageTag: 0.6.2
+  imageTag: 0.7.1
   tolerations:
     - key: node-role.kubernetes.io/control-plane
       operator: Exists
@@ -28,3 +28,6 @@ sensor:
     levoaiWorkspaceId: ""
     maxHttpLength: ""
     streamTimeoutSeconds: ""
+    # Parse plaintext HTTP/2 (h2c) traffic, including gRPC. Only connections
+    # that start after the sensor are decoded.
+    enableHttp2: false

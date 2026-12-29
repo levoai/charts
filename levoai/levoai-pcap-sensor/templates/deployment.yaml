@@ -81,6 +81,9 @@ spec:
             - "--stream-timeout-seconds"
             - "{{ .Values.sensor.config.streamTimeoutSeconds }}"
             {{- end}}
+            {{- if .Values.sensor.config.enableHttp2 }}
+            - "--enable-http2"
+            {{- end}}
           securityContext:
             capabilities:
               add: ["NET_RAW"]
